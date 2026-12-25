@@ -30,7 +30,7 @@ async function streamGemini(messages, system, key, model, res, signal) {
     if (m.content) parts.push({ text: String(m.content) });
     for (const img of (m.images || [])) {
       if (img.data && /^image\/(png|jpeg|webp|gif)$/.test(img.mimeType || '')) {
-        parts.push({ inline_data: { mime_type: img.mimeType, data: img.data } });
+        parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
       }
     }
     return { role: m.role === 'assistant' ? 'model' : 'user', parts };
@@ -39,7 +39,7 @@ async function streamGemini(messages, system, key, model, res, signal) {
   const response = await fetch(url, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system_instruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7, maxOutputTokens: 8192 } })
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7, maxOutputTokens: 8192 } })
   });
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 1200);
@@ -95,7 +95,7 @@ async function handleChat(req, res, body) {
   const imagePresent = messages.some(m => Array.isArray(m.images) && m.images.length);
   const errors = [];
   const controller = new AbortController();
-  req.on('close', () => controller.abort());
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
   for (const name of order) {
     const p = providers[name];
     if (!p) continue;
