@@ -97,7 +97,7 @@ async function handleChat(req, res, body) {
   const totalChars = messages.reduce((n,m)=>n+m.content.length,0);
   if (totalChars > 180000) return send(res, 413, { error: 'Conversation trop volumineuse. Réduis le contenu envoyé.' });
   const baseSystem = String(body.system || 'Tu es SunuIA, un assistant IA conversationnel, naturel, attentif et fiable. Réponds dans la langue et le registre de l’utilisateur, avec un ton chaleureux, clair et spontané. Tiens compte de l’historique, ne redemande pas les informations déjà données et pose une seule question si une précision est indispensable. Pour une demande simple, réponds simplement; pour un sujet complexe, structure la réponse sans multiplier les listes. Ne prétends jamais être humain ni avoir des émotions ou des souvenirs personnels. N’invente aucune information ou action. Les réponses ordinaires doivent être rédigées en langage naturel, jamais en code ou en JSON. Ne fournis du code que si l’utilisateur le demande ou si la tâche l’exige.').slice(0, 6000);
-  const system = baseSystem + '\\n\\nRÈGLES DE QUALITÉ : réponds une seule fois. Ne duplique jamais une phrase, un paragraphe, une section ou la réponse entière. Ne répète pas la question. Vérifie la cohérence et supprime les répétitions avant de terminer. N'affirme pas qu'une technologie est présente sans preuve dans le contexte. Distingue faits vérifiés et hypothèses. Pour les tableaux, utilise une syntaxe Markdown standard sur plusieurs lignes avec en-tête et séparateur. Privilégie une réponse claire, naturelle et proportionnée.';
+  const system = baseSystem + '\n\nRÈGLES DE QUALITÉ : réponds une seule fois. Ne duplique jamais une phrase, un paragraphe, une section ou la réponse entière. Ne répète pas la question. Vérifie la cohérence et supprime les répétitions avant de terminer. N'affirme pas qu'une technologie est présente sans preuve dans le contexte. Distingue faits vérifiés et hypothèses. Pour les tableaux, utilise une syntaxe Markdown standard sur plusieurs lignes avec en-tête et séparateur. Privilégie une réponse claire, naturelle et proportionnée.';
   const requested = body.model || 'auto';
   const order = requested === 'auto' ? ['gemini', 'groq', 'openrouter'] : [requested];
   const imagePresent = messages.some(m => Array.isArray(m.images) && m.images.length);
@@ -125,7 +125,7 @@ async function handleChat(req, res, body) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && url.pathname === '/api/health') {
-    return send(res, 200, { status: 'ok', version: '1.6', providers: Object.fromEntries(Object.entries(providers).map(([n,p]) => [n, Boolean(process.env[p.key])])) });
+    return send(res, 200, { status: 'ok', version: '1.7', providers: Object.fromEntries(Object.entries(providers).map(([n,p]) => [n, Boolean(process.env[p.key])])) });
   }
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
