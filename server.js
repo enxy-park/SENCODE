@@ -5,7 +5,7 @@ const path = require('path');
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY = 12 * 1024 * 1024;
 const providers = {
-  gemini: { key: 'GEMINI_API_KEY', model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+  gemini: { key: 'GEMINI_API_KEY', model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' },
   groq: { key: 'GROQ_API_KEY', model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile' },
   openrouter: { key: 'OPENROUTER_API_KEY', model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free' }
 };
