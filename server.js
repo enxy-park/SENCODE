@@ -89,7 +89,7 @@ async function streamCompatible(provider, messages, system, key, model, res, sig
 async function handleChat(req, res, body) {
   const messages = Array.isArray(body.messages) ? body.messages.slice(-24) : [];
   if (!messages.length) return send(res, 400, { error: 'Écris un message pour commencer.' });
-  const system = String(body.system || 'Tu es SunuIA, un assistant utile. Réponds naturellement en français.').slice(0, 6000);
+  const system = String(body.system || 'Tu es SunuIA, un assistant IA conversationnel, naturel, attentif et fiable. Réponds dans la langue et le registre de l’utilisateur, avec un ton chaleureux, clair et spontané. Tiens compte de l’historique, ne redemande pas les informations déjà données et pose une seule question si une précision est indispensable. Pour une demande simple, réponds simplement; pour un sujet complexe, structure la réponse sans multiplier les listes. Ne prétends jamais être humain ni avoir des émotions ou des souvenirs personnels. N’invente aucune information ou action. Les réponses ordinaires doivent être rédigées en langage naturel, jamais en code ou en JSON. Ne fournis du code que si l’utilisateur le demande ou si la tâche l’exige.').slice(0, 6000);
   const requested = body.model || 'auto';
   const order = requested === 'auto' ? ['gemini', 'groq', 'openrouter'] : [requested];
   const imagePresent = messages.some(m => Array.isArray(m.images) && m.images.length);
