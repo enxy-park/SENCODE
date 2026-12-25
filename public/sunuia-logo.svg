@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+<defs><linearGradient id="s" x1="24" y1="18" x2="100" y2="108" gradientUnits="userSpaceOnUse"><stop stop-color="#17345F"/><stop offset="1" stop-color="#0B1428"/></linearGradient><linearGradient id="orbit" x1="8" y1="86" x2="116" y2="48" gradientUnits="userSpaceOnUse"><stop stop-color="#1D5FE8"/><stop offset="1" stop-color="#58A5FF"/></linearGradient></defs>
+<path d="M91 27c-8-9-20-13-35-10-17 3-29 13-29 25 0 10 10 15 28 17l18 2c10 1 15 4 15 9 0 8-12 14-27 14-14 0-25-4-34-12l-12 13c11 11 27 17 46 17 28 0 48-13 48-33 0-13-10-20-30-22l-19-2c-9-1-13-3-13-7 0-5 8-9 19-9 10 0 18 3 25 9l12-11Z" fill="url(#s)"/>
+<path d="M12 91c22 15 64 17 101-12" stroke="url(#orbit)" stroke-width="7" stroke-linecap="round"/>
+<path d="m100 14 4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z" fill="#2F7BFF"/>
+</svg>
