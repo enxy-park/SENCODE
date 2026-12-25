@@ -1,63 +1,141 @@
-const http = require('http'), fs = require('fs'), path = require('path');
-const env = { ...process.env };
-const secretsFile = path.join(__dirname, 'cles.txt');
-if (fs.existsSync(secretsFile)) {
-  for (const l of fs.readFileSync(secretsFile, 'utf8').split(/\r?\n/)) {
-    const i = l.indexOf('=');
-    if (i > 0 && !l.trim().startsWith('#')) env[l.slice(0, i).trim()] ||= l.slice(i + 1).trim();
-  }
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = Number(process.env.PORT || 3000);
+const MAX_BODY = 12 * 1024 * 1024;
+const providers = {
+  gemini: { key: 'GEMINI_API_KEY', model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+  groq: { key: 'GROQ_API_KEY', model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile' },
+  openrouter: { key: 'OPENROUTER_API_KEY', model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free' }
+};
+const limits = new Map();
+
+function send(res, status, body, type='application/json; charset=utf-8') {
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
-const P = [
-  ['gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI'],
-  ['groq', 'https://api.groq.com/openai/v1/chat/completions', 'GROQ'],
-  ['openrouter', 'https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER']
-];
-async function chat(req, res, b) {
-  const messages = b.messages || [];
-  if (!messages.length) throw Error('Écris un message pour commencer.');
-  const image = Array.isArray(messages[messages.length - 1].content);
-  const errors = [];
-  for (const [name, url, k] of P) {
-    if (!env[k + '_API_KEY'] || (b.model !== 'auto' && b.model !== name) || (image && name !== 'gemini')) continue;
-    const stop = new AbortController();
-    res.on('close', () => stop.abort());
-    let r;
-    try {
-      r = await fetch(url, { method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env[k + '_API_KEY'] }, body: JSON.stringify({ model: env[k + '_MODEL'], stream: true, messages: [{ role: 'system', content: b.system || 'Tu es SENCODE, un assistant utile. Réponds naturellement en français. Ne donne du code que si on te le demande.' }, ...messages] }) });
-    } catch (e) { errors.push(name + ' injoignable'); continue; }
-    if (!r.ok) { errors.push(name + ' : erreur ' + r.status + (r.status === 429 ? ' (quota atteint)' : '')); continue; }
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Model': name });
-    const dec = new TextDecoder();
-    let buf = '';
-    for await (const chunk of r.body) {
-      buf += dec.decode(chunk, { stream: true });
-      const lines = buf.split('\n'); buf = lines.pop();
-      for (const l of lines) if (l.startsWith('data:')) {
-        try { const v = JSON.parse(l.slice(5)).choices?.[0]?.delta?.content; if (v) res.write(v); } catch {}
+function sseText(line) {
+  if (!line.startsWith('data:')) return '';
+  const raw = line.slice(5).trim();
+  if (!raw || raw === '[DONE]') return '';
+  try {
+    const obj = JSON.parse(raw);
+    return obj.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+  } catch { return ''; }
+}
+async function streamGemini(messages, system, key, model, res, signal) {
+  const contents = messages.map(m => {
+    const parts = [];
+    if (m.content) parts.push({ text: String(m.content) });
+    for (const img of (m.images || [])) {
+      if (img.data && /^image\/(png|jpeg|webp|gif)$/.test(img.mimeType || '')) {
+        parts.push({ inline_data: { mime_type: img.mimeType, data: img.data } });
       }
     }
-    return res.end();
-  }
-  throw Error(errors.join(', ') || 'Aucune clé API configurée dans les variables Render.');
-}
-const limits = new Map();
-http.createServer((req, res) => {
-  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').toString().split(',')[0].trim();
-  const now = Date.now(), entry = limits.get(ip) || { start: now, count: 0 };
-  if (now - entry.start > 600000) { entry.start = now; entry.count = 0; }
-  if (req.method === 'POST' && req.url === '/api/chat') {
-    entry.count++; limits.set(ip, entry);
-    if (entry.count > 15) return res.writeHead(429, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Limite temporaire atteinte. Réessaie dans quelques minutes.');
-  }
-  if (req.method === 'GET' && req.url === '/') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(fs.readFileSync(path.join(__dirname, 'public/index.html')));
-  }
-  if (req.method !== 'POST' || req.url !== '/api/chat' || !req.headers['content-type']?.includes('application/json')) return res.writeHead(404).end();
-  let data = [], size = 0;
-  req.on('data', c => { size += c.length; if (size > 8e6) req.destroy(); else data.push(c); });
-  req.on('end', async () => {
-    try { await chat(req, res, JSON.parse(Buffer.concat(data))); }
-    catch (e) { if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(e.message); }
+    return { role: m.role === 'assistant' ? 'model' : 'user', parts };
   });
-}).listen(Number(process.env.PORT || 3000), '0.0.0.0', () => console.log('SENCODE prêt sur le port ' + (process.env.PORT || 3000)));
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(key);
+  const response = await fetch(url, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system_instruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.7, maxOutputTokens: 8192 } })
+  });
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 1200);
+    throw new Error('Gemini HTTP ' + response.status + ' : ' + detail);
+  }
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n'); buffer = lines.pop();
+    for (const line of lines) {
+      const text = sseText(line);
+      if (text) res.write(text);
+    }
+  }
+  res.end();
+}
+async function streamCompatible(provider, messages, system, key, model, res, signal) {
+  const base = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+  const normalized = [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content || '' }))];
+  const response = await fetch(base, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, ...(provider === 'openrouter' ? { 'HTTP-Referer': 'https://sencode.onrender.com', 'X-Title': 'SENCODE' } : {}) },
+    body: JSON.stringify({ model, messages: normalized, stream: true, temperature: 0.7, max_tokens: 8192 })
+  });
+  if (!response.ok) throw new Error(provider + ' HTTP ' + response.status + ' : ' + (await response.text()).slice(0, 1000));
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n'); buffer = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === '[DONE]') continue;
+      try { const text = JSON.parse(raw).choices?.[0]?.delta?.content; if (typeof text === 'string' && text) res.write(text); } catch {}
+    }
+  }
+  res.end();
+}
+async function handleChat(req, res, body) {
+  const messages = Array.isArray(body.messages) ? body.messages.slice(-24) : [];
+  if (!messages.length) return send(res, 400, { error: 'Écris un message pour commencer.' });
+  const system = String(body.system || 'Tu es SENCODE, un assistant utile. Réponds naturellement en français.').slice(0, 6000);
+  const requested = body.model || 'auto';
+  const order = requested === 'auto' ? ['gemini', 'groq', 'openrouter'] : [requested];
+  const imagePresent = messages.some(m => Array.isArray(m.images) && m.images.length);
+  const errors = [];
+  const controller = new AbortController();
+  req.on('close', () => controller.abort());
+  for (const name of order) {
+    const p = providers[name];
+    if (!p) continue;
+    const key = process.env[p.key];
+    if (!key) { errors.push(name + ' : clé absente'); continue; }
+    if (imagePresent && name !== 'gemini') { errors.push(name + ' : images prises en charge par Gemini uniquement'); continue; }
+    try {
+      if (name === 'gemini') return await streamGemini(messages, system, key, p.model, res, controller.signal);
+      return await streamCompatible(name, messages, system, key, p.model, res, controller.signal);
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      errors.push(e.message);
+      console.error('[SENCODE provider]', name, e.message);
+    }
+  }
+  return send(res, 502, { error: errors.join('\n') || 'Aucun fournisseur IA configuré.' });
+}
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    return send(res, 200, { status: 'ok', version: '1.6', providers: Object.fromEntries(Object.entries(providers).map(([n,p]) => [n, Boolean(process.env[p.key])])) });
+  }
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return fs.createReadStream(path.join(__dirname, 'public', 'index.html')).pipe(res);
+  }
+  if (req.method === 'POST' && url.pathname === '/api/chat') {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+    const now = Date.now(), item = limits.get(ip) || { start: now, count: 0 };
+    if (now - item.start > 600000) { item.start = now; item.count = 0; }
+    item.count++; limits.set(ip, item);
+    if (item.count > 20) return send(res, 429, { error: 'Limite temporaire atteinte. Réessaie dans quelques minutes.' });
+    let size = 0, chunks = [];
+    req.on('data', chunk => { size += chunk.length; if (size > MAX_BODY) { req.destroy(); } else chunks.push(chunk); });
+    req.on('end', async () => {
+      try { await handleChat(req, res, JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      catch (e) { console.error('[SENCODE]', e); if (!res.headersSent) send(res, 500, { error: 'Erreur interne du serveur.' }); else res.end(); }
+    });
+    return;
+  }
+  send(res, 404, { error: 'Route introuvable.' });
+});
+server.listen(PORT, '0.0.0.0', () => console.log('SENCODE 1.6 prêt sur le port ' + PORT));
