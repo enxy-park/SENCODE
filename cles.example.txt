@@ -1,0 +1,8 @@
+# Copie ce fichier sous le nom cles.txt et ajoute tes clés privées.
+GEMINI_API_KEY=
+GROQ_API_KEY=
+OPENROUTER_API_KEY=
+TAVILY_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+GROQ_MODEL=llama-3.3-70b-versatile
+OPENROUTER_MODEL=
