@@ -65,7 +65,7 @@ async function streamCompatible(provider, messages, system, key, model, res, sig
   const normalized = [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content || '' }))];
   const response = await fetch(base, {
     method: 'POST', signal,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, ...(provider === 'openrouter' ? { 'HTTP-Referer': 'https://sencode.onrender.com', 'X-Title': 'SENCODE' } : {}) },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, ...(provider === 'openrouter' ? { 'HTTP-Referer': 'https://sencode.onrender.com', 'X-Title': 'SunuIA' } : {}) },
     body: JSON.stringify({ model, messages: normalized, stream: true, temperature: 0.7, max_tokens: 8192 })
   });
   if (!response.ok) throw new Error(provider + ' HTTP ' + response.status + ' : ' + (await response.text()).slice(0, 1000));
@@ -89,7 +89,7 @@ async function streamCompatible(provider, messages, system, key, model, res, sig
 async function handleChat(req, res, body) {
   const messages = Array.isArray(body.messages) ? body.messages.slice(-24) : [];
   if (!messages.length) return send(res, 400, { error: 'Écris un message pour commencer.' });
-  const system = String(body.system || 'Tu es SENCODE, un assistant utile. Réponds naturellement en français.').slice(0, 6000);
+  const system = String(body.system || 'Tu es SunuIA, un assistant utile. Réponds naturellement en français.').slice(0, 6000);
   const requested = body.model || 'auto';
   const order = requested === 'auto' ? ['gemini', 'groq', 'openrouter'] : [requested];
   const imagePresent = messages.some(m => Array.isArray(m.images) && m.images.length);
@@ -108,7 +108,7 @@ async function handleChat(req, res, body) {
     } catch (e) {
       if (controller.signal.aborted) return;
       errors.push(e.message);
-      console.error('[SENCODE provider]', name, e.message);
+      console.error('[SunuIA provider]', name, e.message);
     }
   }
   return send(res, 502, { error: errors.join('\n') || 'Aucun fournisseur IA configuré.' });
@@ -132,10 +132,10 @@ const server = http.createServer((req, res) => {
     req.on('data', chunk => { size += chunk.length; if (size > MAX_BODY) { req.destroy(); } else chunks.push(chunk); });
     req.on('end', async () => {
       try { await handleChat(req, res, JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
-      catch (e) { console.error('[SENCODE]', e); if (!res.headersSent) send(res, 500, { error: 'Erreur interne du serveur.' }); else res.end(); }
+      catch (e) { console.error('[SunuIA]', e); if (!res.headersSent) send(res, 500, { error: 'Erreur interne du serveur.' }); else res.end(); }
     });
     return;
   }
   send(res, 404, { error: 'Route introuvable.' });
 });
-server.listen(PORT, '0.0.0.0', () => console.log('SENCODE 1.6 prêt sur le port ' + PORT));
+server.listen(PORT, '0.0.0.0', () => console.log('SunuIA 1.6 prêt sur le port ' + PORT));
