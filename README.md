@@ -1,17 +1,36 @@
-# SENCODE
+# SENCODE 1.6
 
-Assistant IA en français avec interface web et réponses en langage naturel.
+Assistant IA web indépendant, interface française et serveur Node.js.
 
-## Déploiement sur Render
-1. Dans Render, crée un **Blueprint** depuis ce dépôt GitHub.
-2. Render détectera automatiquement `render.yaml`.
-3. Ajoute tes clés API dans les variables d'environnement du service.
-4. Lance le déploiement et attends le statut Live.
+## Déploiement Render
+Le dépôt contient `render.yaml`. Connecter le dépôt GitHub à Render via Blueprint, puis configurer les clés dans les variables d'environnement du service.
 
-Variables : `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. Les clés doivent rester dans Render, jamais dans GitHub.
+Variables :
+- `GEMINI_API_KEY` (recommandé)
+- `GEMINI_MODEL` (défaut : `gemini-2.5-flash`)
+- `GROQ_API_KEY` (secours facultatif)
+- `OPENROUTER_API_KEY` (secours facultatif)
 
-## Développement local
-Node.js 18 ou plus récent, puis `npm start`. Ouvre http://localhost:3000.
+Les clés ne doivent jamais être ajoutées au dépôt.
 
-## Limites à connaître
-Cette version ne possède pas encore de comptes utilisateurs ni de quotas individuels. Les conversations sont conservées dans le navigateur. Une limite temporaire par adresse IP est incluse, mais elle ne remplace pas une protection anti-abus de production. Configure des plafonds de dépenses chez tes fournisseurs IA avant d'ouvrir le site au public.
+## Lancer localement
+Node.js 18 ou supérieur :
+```bash
+npm start
+```
+Puis ouvrir http://localhost:3000.
+
+## Fonctionnalités 1.6
+- Interface responsive avec accueil, historique, bibliothèque, projets, paramètres et espace HTML/CSS/JS avec aperçu sandbox.
+- Conversations locales au navigateur.
+- Sélection automatique, Gemini, Groq ou OpenRouter.
+- Flux de réponse, dictée vocale navigateur, pièces jointes texte et images pour Gemini.
+- Vérification serveur sur `/api/health`.
+
+## Limites connues
+- Pas encore de comptes utilisateurs ni de synchronisation cloud.
+- Historique et projets stockés localement sur l'appareil.
+- La bibliothèque et la galerie sont des bases d'interface locales, pas un stockage cloud permanent.
+- La dictée dépend du navigateur.
+- L'exécution du code est isolée dans un iframe sandbox, mais ne doit pas être utilisée pour des données sensibles.
+- La limitation de requêtes est en mémoire et basique ; ajouter une protection persistante et un contrôle de coûts avant une ouverture à grande échelle.
