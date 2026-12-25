@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: sencode
+    name: sunuia
     runtime: node
     plan: free
     buildCommand: ""
