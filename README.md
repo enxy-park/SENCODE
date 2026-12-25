@@ -1,4 +1,4 @@
-# SENCODE 1.6
+# SunuIA 1.6
 
 Assistant IA web indépendant, interface française et serveur Node.js.
 
@@ -7,7 +7,7 @@ Le dépôt contient `render.yaml`. Connecter le dépôt GitHub à Render via Blu
 
 Variables :
 - `GEMINI_API_KEY` (recommandé)
-- `GEMINI_MODEL` (défaut : `gemini-2.5-flash`)
+- `GEMINI_MODEL` (défaut : `gemini-3.5-flash-lite`)
 - `GROQ_API_KEY` (secours facultatif)
 - `OPENROUTER_API_KEY` (secours facultatif)
 
